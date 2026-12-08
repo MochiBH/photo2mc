@@ -64,6 +64,7 @@ function Main() {
   const [st, setSt] = useSynced('drills.' + role, EMPTY, (v) => v && typeof v === 'object' && v.q);
   const [quiz, setQuiz] = useState(null);
   const [reviewId, setReviewId] = useState(null);   // the game open on the Review tab, if any
+  const [mapSec, setMapSec] = useState('checks');   // the section open on the Map tab
   const riotId = `${profile.riot_name}#${profile.riot_tag}`.toLowerCase();
   const course = useMemo(() => content(role, riotId), [role, riotId]);
 
@@ -74,7 +75,9 @@ function Main() {
     resetProgress: () => setSt(EMPTY),
     reviewId, setReviewId,
     openReview: (id) => { setReviewId(id); go('review'); },
-  }), [st, setSt, go, quiz, role, course, reviewId]);
+    mapSec, setMapSec,
+    openMap: (sec) => { setMapSec(sec); go('map'); },
+  }), [st, setSt, go, quiz, role, course, reviewId, mapSec]);
 
   const View = VIEWS[tab] || Home;
   return (

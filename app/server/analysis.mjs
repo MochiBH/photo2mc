@@ -21,8 +21,12 @@ export function roleIn(match, puuid) {
 /* Bump this when a game's saved analysis gains something; the sync then redoes older saved games a few at a time.
    2: both teams' champions, and who killed you in each death.
    3: the lane race for laners (all CS against the opponent, plates and the first tower in your lane, solo kills), and for
-      each death how many enemies got credit and whether their jungler was one of them. */
-export const ANALYSIS_VERSION = 3;
+      each death how many enemies got credit and whether their jungler was one of them.
+   4: habits. For each death: whether a tower hit you, the gold you were holding and any shutdown you gave. For the game:
+      the kind of damage that killed you, time spent dead, when you warded after the first 90 seconds and whether you
+      bought Oracle Lens, your share of the team's damage, and for a jungler the first gank, river crabs and stolen camps. */
+export const ANALYSIS_VERSION = 4;
+const ORACLE_LENS = 3364, REAL_WARDS = ['YELLOW_TRINKET', 'SIGHT_WARD', 'CONTROL_WARD', 'BLUE_TRINKET'];
 /* The two kinds of game the site reads: ranked solo (queue 420) and normal draft (queue 400). Swiftplay is left out on
    purpose: it runs on faster timers, so its farm and objective numbers would not compare. */
 export const QUEUES = { ranked: 420, normal: 400 };
@@ -103,7 +107,12 @@ export function analyseGame(match, timeline, puuid, role = 'jungle') {
     const lost = monsters.filter((m) => m.timestamp / 1000 - t > 0 && m.timestamp / 1000 - t <= 90 && m.killerTeamId !== team).map((m) => OBJ_NAMES[m.monsterType] || String(m.monsterType || '?').toLowerCase());
     const level = frameAtOrBefore(frames, e.timestamp).participantFrames[String(pid)].level;
     const credit = [e.killerId || 0, ...(e.assistingParticipantIds || [])].filter((x) => isEnemy.has(x));   // exact, unlike the once-a-minute positions
+    const hits = e.victimDamageReceived || [], sumOf = (k) => hits.reduce((a, h) => a + (h[k] || 0), 0);
+    const hurt = [sumOf('physicalDamage'), sumOf('magicDamage'), sumOf('trueDamage')];
+    // the gold in your pocket comes from the last once-a-minute snapshot, so it is rounded to the nearest 50
+    const held = Math.round((frameAtOrBefore(frames, e.timestamp).participantFrames[String(pid)].currentGold || 0) / 50) * 50;
     deaths.push({ t, minute: r1(t / 60), x: p[0], y: p[1], zone: zoneFor(team, p[0], p[1]), allies: na, enemies: ne, by: champOf[e.killerId] || null, n: credit.length, jg: credit.includes(foeJungler),
+      tower: hits.some((h) => h.type === 'TOWER'), gold: held, shutdown: e.shutdownBounty || 0, hurt,
       situation: na === 0 ? 'alone' : ne > na + 1 ? 'outnumbered' : 'with_team', dragon_up: dragWindows.some(([s, k]) => s - 60 <= t && t <= k), took: lost, respawn: t + deathTimer(level, t) });
   }
   let prev = null;
@@ -113,6 +122,11 @@ export function analyseGame(match, timeline, puuid, role = 'jungle') {
     prev = d;
   }
   g.deaths = deaths; g.free_deaths = deaths.filter((d) => d.free).length;
+  g.killed = [0, 1, 2].map((i) => deaths.reduce((a, d) => a + d.hurt[i], 0));   // physical, magic and true damage taken in the fights that killed you
+  for (const d of deaths) delete d.hurt;
+  g.dead = me.totalTimeSpentDead || 0;
+  const ch = me.challenges || {}, pct = (v) => (typeof v === 'number' ? Math.round(v * 100) : null);
+  g.share = [pct(ch.teamDamagePercentage), pct(ch.damageTakenOnTeamPercentage)];
   const aliveAt = (t) => !deaths.some((d) => d.t <= t && t < d.respawn);
 
   // lane action before 15:00 (ganks for a jungler, lane and roams for a support)
@@ -131,6 +145,9 @@ export function analyseGame(match, timeline, puuid, role = 'jungle') {
     if (gank[z] && aliveAt(fr.timestamp / 1000)) { gank[z].minutes++; if (!payoff.some(([ts, ln]) => ln === z && Math.abs(ts - fr.timestamp) <= 60000)) gank[z].empty++; }
   }
   g.gank = gank;
+  // a jungler's early game: the first kill or assist in a lane, river crabs, and camps taken from the enemy's side
+  g.jg = role === 'jungle' ? { first: payoff.length ? r1(Math.min(...payoff.map(([ts]) => ts)) / 60000) : null, crabs: ch.scuttleCrabKills ?? null,
+    enemy_camps: typeof ch.enemyJungleMonsterKills === 'number' ? Math.round(ch.enemyJungleMonsterKills) : null, steals: me.objectivesStolen || 0 } : null;
 
   // the race against the enemy in the same role
   const farm = {}, diffs = [], goldDiffs = [], csDiffs = [];
@@ -175,6 +192,11 @@ export function analyseGame(match, timeline, puuid, role = 'jungle') {
     if (e.type === 'ITEM_PURCHASED' && e.itemId === 2055) bought++;
     else if (e.type === 'ITEM_UNDO' && e.beforeId === 2055) bought--;
   }
+  const placed = events.filter((e) => e.type === 'WARD_PLACED' && e.creatorId === pid && REAL_WARDS.includes(e.wardType)).map((e) => e.timestamp / 60000);
+  const lens = events.find((e) => e.type === 'ITEM_PURCHASED' && e.participantId === pid && e.itemId === ORACLE_LENS);
+  // A ward dropped in the first 90 seconds is a habit of its own and says nothing about the lane, so the count starts after it.
+  const inLanePhase = placed.filter((m) => m >= 1.5);
+  g.wards = { first: inLanePhase.length ? r1(inLanePhase[0]) : null, early: inLanePhase.filter((m) => m < 10).length, lens: lens ? r1(lens.timestamp / 60000) : null };
   g.vision = { control_bought: Math.max(bought, 0), placed: me.wardsPlaced || 0, killed: me.wardsKilled || 0, score: me.visionScore || 0,
     rival_score: foe ? foe.visionScore || 0 : null, per_min: r1((me.visionScore || 0) / (info.gameDuration / 60)) };
   return g;
@@ -220,6 +242,9 @@ export function group(games) {
     lane: { games: laned.length, plates: [sum(laned, (g) => g.lane.plates[0]), sum(laned, (g) => g.lane.plates[1])], tower: [laned.filter((g) => firstTower(g) === 'mine').length, laned.filter((g) => firstTower(g) === 'enemy').length],
       solo_kills: sum(laned, (g) => g.lane.solo_kills), gank_deaths: early.filter((d) => d.jg).length, solo_deaths: early.filter((d) => d.n === 1 && !d.jg).length },
     early_free: deaths.filter((d) => d.minute < 15 && d.free).length, early_zones: tally(deaths.filter((d) => d.minute < 15).map((d) => d.zone)),
+    // habits (version 4): who lands the kill, the damage behind the deaths [physical, magic, true], and seconds dead a game
+    killers: Object.fromEntries(Object.entries(tally(deaths.map((d) => d.by).filter(Boolean))).slice(0, 8)),
+    killed: [0, 1, 2].map((i) => sum(games, (g) => (g.killed ? g.killed[i] : 0))), dead: avg(games.map((g) => g.dead), 0),
   };
 }
 
@@ -232,7 +257,7 @@ export function buildStats(all, role, limit = 20, queue = 'both') {
   for (const c of champs) groups[c] = group(games.filter((g) => g.champ === c));
   return {
     role, queue, games: games.length, champs, updated: new Date().toISOString(), groups,
-    deaths: games.flatMap((g) => g.deaths.map((d) => [d.x, d.y, d.minute, d.zone, g.win ? 'W' : 'L', g.champ, d.allies, d.enemies, d.took[0] || '', d.free ? 1 : 0, d.quick ? 1 : 0, d.jg ? 1 : 0, d.n ?? null])),
+    deaths: games.flatMap((g) => g.deaths.map((d) => [d.x, d.y, d.minute, d.zone, g.win ? 'W' : 'L', g.champ, d.allies, d.enemies, d.took[0] || '', d.free ? 1 : 0, d.quick ? 1 : 0, d.jg ? 1 : 0, d.n ?? null, d.tower ? 1 : 0, d.gold ?? null, d.shutdown || 0])),
     list: games.map(rowOf),
   };
 }

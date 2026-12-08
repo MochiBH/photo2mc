@@ -3,7 +3,7 @@
 // only the Riot key.
 import { createClient } from '@supabase/supabase-js';
 import { RiotError } from '../server/riot.mjs';
-import { ROLES, runSync } from '../server/sync.mjs';
+import { runSync } from '../server/sync.mjs';
 import { isPlayer } from '../server/players.mjs';
 
 export default async function handler(req, res) {
@@ -36,8 +36,8 @@ export function dbFor(supa) {
   return {
     knownIds: async (id, ids) => (await must(supa.from('player_games').select('match_id').eq('user_id', id).in('match_id', ids))).map((r) => r.match_id),
     putGame: (row) => must(supa.from('player_games').upsert(row)),
-    // the stats only use the two roles the site coaches; every other game is kept for the review list
-    listGames: (id, limit) => must(supa.from('player_games').select('analysis').eq('user_id', id).in('role', ROLES).order('created', { ascending: false }).limit(limit)),
+    // every game with something in it: the stats take the coached roles from these, and the session habits use them all
+    listGames: (id, limit) => must(supa.from('player_games').select('analysis').eq('user_id', id).neq('role', 'skip').order('created', { ascending: false }).limit(limit)),
     staleIds: async (id, version, limit) => (await must(supa.from('player_games').select('match_id').eq('user_id', id).lt('v', version).neq('role', 'skip').order('created', { ascending: false }).limit(limit))).map((r) => r.match_id),
     keepGame: (id, matchId, patch) => must(supa.from('player_games').update(patch).eq('user_id', id).eq('match_id', matchId)),
     saveStats: (id, stats) => must(supa.from('player_stats').upsert({ user_id: id, stats, updated_at: new Date().toISOString() })),

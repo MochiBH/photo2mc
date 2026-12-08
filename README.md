@@ -52,6 +52,14 @@ jungler got the kill or an assist), plates and whose outer tower fell first, and
 lane card, a CS race chart and two extra death filters. Live reads the top matchup and the enemy jungler, and Kled and
 Renekton have their own notes. The course is ten lessons and 68 drill questions, with a set each for Kled and Renekton.
 
+Habits (a section of the Map tab, with the strongest one repeated on Home) are patterns in how one player plays, shown
+only when that player's own numbers say so: every death sorted into one kind (under a tower, ganked, one enemy alone,
+caught alone, outnumbered, a lost fight, a fight that got a kill back), gold held when dying, shutdown gold given away,
+the champions that beat them and the ones that land the kills, whether they play worse late in a sitting, after a loss
+or at certain hours, farm by phase of the game, what a lead at 15:00 is worth, when the first ward of the lane goes
+down, Oracle Lens, and for a jungler the first clear, the first gank and where early ganks pay. All of it comes from
+Riot's match and timeline data. Replay files are not used: their contents cannot be read outside the game client.
+
 The tracker needs no taps for objectives: it counts down from the game clock to the first dragon, Voidgrubs, Rift
 Herald and Baron. In Drills, once you answer, every wrong option shows why it is wrong.
 

@@ -12,7 +12,9 @@ const PER_QUEUE = 20;
     the same for normal games and for both kinds together. */
 export function allStats(games) {
   const set = (queue, limit) => Object.fromEntries(ROLES.map((role) => [role, buildStats(games, role, limit, queue)]));
-  return { ...set('ranked', PER_QUEUE), normal: set('normal', PER_QUEUE), both: set('both', PER_QUEUE * 2) };
+  // `log` is every game in any role, newest first, as [start, seconds, won, role, kind]: what the session habits are read from
+  const log = games.slice().sort((a, b) => b.created - a.created).slice(0, 150).map((g) => [g.created, g.seconds, g.win ? 1 : 0, g.role, g.queue === 'normal' ? 'n' : 'r']);
+  return { ...set('ranked', PER_QUEUE), normal: set('normal', PER_QUEUE), both: set('both', PER_QUEUE * 2), log };
 }
 
 /** db: { knownIds(userId, ids), putGame(row), listGames(userId, limit), saveStats(userId, stats), savePuuid(userId, puuid),
@@ -47,7 +49,7 @@ export async function runSync(db, profile, { riot = riotClient(profile.region), 
   }
   const remaining = Math.max(0, todo.length - batch);
   if (remaining) return { done: false, remaining, total: ids.length + stale.length };
-  const games = (await db.listGames(profile.id, 160)).map((r) => r.analysis).filter(Boolean);
+  const games = (await db.listGames(profile.id, 200)).map((r) => r.analysis).filter(Boolean);
   const stats = allStats(games);
   await db.saveStats(profile.id, stats);
   return { done: true, remaining: 0, total: ids.length + stale.length, stats };

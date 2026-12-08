@@ -127,8 +127,8 @@ export function SessionProvider({ children }) {
 
   useEffect(() => {     // first visit, or numbers older than half an hour: refresh quietly
     // ...or numbers saved before normal games were added, which have only the ranked set
-    // ...or before a role was added, which have no numbers for it
-    if (phase === 'ready' && !DEMO && (!statsAt || Date.now() - new Date(statsAt).getTime() > STALE_MS || (statsAll && !(hasQueues(statsAll) && ROLES.every((r) => statsAll[r]))))) runSync();
+    // ...or before a role or the game log was added
+    if (phase === 'ready' && !DEMO && (!statsAt || Date.now() - new Date(statsAt).getTime() > STALE_MS || (statsAll && !(hasQueues(statsAll) && ROLES.every((r) => statsAll[r]) && statsAll.log)))) runSync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
@@ -165,6 +165,7 @@ export function SessionProvider({ children }) {
     phase, user, profile, role, roles, setRole: (r) => setKey('viewRole', r), statsAt, sync, runSync, saveProfile, cloud, setKey, api,
     queue, setQueue: (q) => setKey('viewQueue', q),
     stats: statsAll ? statsFor(statsAll, queue)[role] || null : null,
+    log: (statsAll && statsAll.log) || [],   // every game in any role, for the habits that span a sitting
     // how many games each choice holds for this role, for the switch; empty until the saved numbers include normals
     queueCounts: hasQueues(statsAll) ? Object.fromEntries(QUEUE_TABS.map((t) => [t.id, (statsFor(statsAll, t.id)[role] || {}).games || 0])) : {},
     signIn: async (username, password) => {

@@ -26,7 +26,7 @@ const b = await pull(sup || await borrow('UTILITY'));
 const c = top && top === sup ? b : await pull(top || await borrow('TOP'));
 // the jungler's jungle numbers, the support's support numbers and the top laner's top numbers, for ranked games, normal games and both
 const mix = (of) => ({ jungle: of(a.stats).jungle, support: of(b.stats).support, top: of(c.stats).top });
-const out = { ...mix((s) => s), normal: mix((s) => s.normal), both: mix((s) => s.both) };
+const out = { ...mix((s) => s), normal: mix((s) => s.normal), both: mix((s) => s.both), log: a.stats.log };
 writeFileSync(new URL('../public/demo-stats.json', import.meta.url), JSON.stringify(out));
 // every game of the jungler's, in any role, for the Review tab
 writeFileSync(new URL('../public/demo-games.json', import.meta.url), JSON.stringify(a.rows.map(({ match_id, role, created, analysis }) => ({ match_id, role, created, analysis }))));

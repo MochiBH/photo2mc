@@ -11,6 +11,7 @@ import { useApp } from '../store';
 import { useSession } from '../session';
 import { RULES, checksFor, rec } from '../lib/roles';
 import { insights } from '../lib/insights';
+import { habits, topHabit } from '../lib/habits';
 import { champName } from '../lib/champs';
 import { queueWords } from '../lib/queues';
 import { Ring } from '../fx/ring';
@@ -35,12 +36,12 @@ function Form({ games }) {
 }
 
 export default function Home() {
-  const { stats, role, sync, runSync, statsAt } = useSession();
-  const { go, openReview } = useApp();
+  const { stats, log, role, sync, runSync, statsAt } = useSession();
+  const { go, openReview, openMap } = useApp();
   if (!stats || !stats.games) return <NoGames role={role} />;
   const G = stats.list, n = G.length, all = stats.groups.all, wins = G.filter((g) => g.w).length, mixed = stats.queue === 'both';
   let streak = 1; while (streak < n && G[streak].w === G[0].w) streak++;
-  const leak = insights(stats)[0], checks = checksFor(stats, role), rules = RULES[role];
+  const leak = insights(stats)[0], checks = checksFor(stats, role), rules = RULES[role], habit = topHabit(habits(stats, log));
   const tiles = [['KDA', all.kda.join('/')], ['Deaths a game', (all.deaths / n).toFixed(1)], role === 'support' ? ['Vision a min', all.vision.per_min] : role === 'top' ? ['CS a min', all.cs_min ?? '–'] : ['Jungle CS a min', all.jcs_min]];
   let when = ''; try { when = new Date(statsAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) {}
 
@@ -81,7 +82,21 @@ export default function Home() {
               <h3 className="m-0 text-lg leading-tight font-bold tracking-tight">{leak.title}</h3>
               <p className="m-0 text-sm text-muted-foreground"><span className="font-display tnum mr-2 text-2xl leading-none font-black text-bad">{leak.big}</span>{leak.unit}</p>
               <Callout label="Do this">{leak.fix}</Callout>
-              <Button variant="outline" onClick={() => go('map')} className="self-start">See all your leaks <ArrowRight /></Button>
+              <Button variant="outline" onClick={() => openMap('leaks')} className="self-start">See all your leaks <ArrowRight /></Button>
+            </CardContent>
+          </Card>
+        </Rise>
+      )}
+
+      {habit && (
+        <Rise>
+          <Card>
+            <CardContent className="flex flex-col gap-2.5">
+              <Eyebrow>A habit of yours</Eyebrow>
+              <h3 className="m-0 text-lg leading-tight font-bold tracking-tight">{habit.title}</h3>
+              <p className="m-0 text-sm text-muted-foreground"><span className="font-display tnum mr-2 text-2xl leading-none font-black text-bad">{habit.big}</span>{habit.unit}</p>
+              <Callout label="Do this">{habit.fix}</Callout>
+              <Button variant="outline" onClick={() => openMap('habits')} className="self-start">See how you play <ArrowRight /></Button>
             </CardContent>
           </Card>
         </Rise>
@@ -93,7 +108,7 @@ export default function Home() {
           {checks.map((c) => {
             const hit = G.filter(c.ok);
             return (
-              <button type="button" key={c.id} onClick={() => go('map')} className="flex flex-col items-center gap-2 rounded-3xl bg-card px-2 py-3.5 text-center ring-1 ring-white/10 transition-transform active:scale-[0.97]">
+              <button type="button" key={c.id} onClick={() => openMap('checks')} className="flex flex-col items-center gap-2 rounded-3xl bg-card px-2 py-3.5 text-center ring-1 ring-white/10 transition-transform active:scale-[0.97]">
                 <Ring value={hit.length / n} size={66} stroke={7} label={`${c.name}: hit in ${hit.length} of ${n} games`}>
                   <span className="font-display tnum text-[15px] font-black">{hit.length}<span className="text-[10px] font-bold text-muted-foreground">/{n}</span></span>
                 </Ring>

@@ -13,8 +13,9 @@ import { useSession } from '../session';
 import { useApp } from '../store';
 import { GameRow, NoGames, NormalTag, shortDate } from './Games';
 import { RiftBase } from './Rift';
+import Habits from './Habits';
 
-const SECTIONS = [{ id: 'checks', label: 'Checkpoints' }, { id: 'leaks', label: 'Leaks' }, { id: 'charts', label: 'Charts' }];
+const SECTIONS = [{ id: 'checks', label: 'Checkpoints' }, { id: 'leaks', label: 'Leaks' }, { id: 'habits', label: 'Habits' }, { id: 'charts', label: 'Charts' }];
 const toTabs = (list) => list.map(([id, label]) => ({ id, label }));
 const WHEN_LANE = [...WHEN, ['gank', 'Their jungler in it'], ['solo', 'One enemy alone']];   // extra death filters for a laner
 const gold = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString();
@@ -23,9 +24,9 @@ const OBJ_SEG = [['s1', 'Your team took it'], ['s2', 'Enemy took it, you were de
 export default function MapView() {
   const [who, setWho] = useState('all');
   const [when, setWhen] = useState('all');
-  const [sec, setSec] = useState('checks');
   const { stats: POS, role, statsAt } = useSession();
-  const { openReview } = useApp();
+  const { openReview, mapSec, setMapSec: setSec } = useApp();
+  const sec = SECTIONS.some((s) => s.id === mapSec) ? mapSec : 'checks';
   if (!POS || !POS.games) return <NoGames role={role} />;
   const WHO = TABS_FOR_STATS(POS).map(([id, label]) => [id, champName(label)]);
   const view = POS.groups[who] ? who : 'all';
@@ -34,7 +35,7 @@ export default function MapView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ContinuousTabs tabs={SECTIONS} value={sec} onChange={(v) => { setSec(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }} label="Map sections" />
+      <ContinuousTabs tabs={SECTIONS} value={sec} onChange={(v) => { setSec(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }} label="Map sections" size="sm" />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={sec} initial={{ opacity: 0, x: 20, filter: 'blur(6px)' }} animate={{ opacity: 1, x: 0, ...SHARP }} exit={{ opacity: 0, x: -20, filter: 'blur(6px)' }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
     {sec === 'checks' && <Screen>
@@ -110,6 +111,7 @@ export default function MapView() {
         </Rise>
       )}
     </Screen>}
+    {sec === 'habits' && <Habits />}
     {sec === 'charts' && <Screen>
       <Rise className="flex flex-col gap-1.5">
         <Eyebrow>The charts behind it</Eyebrow>
